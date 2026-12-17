@@ -29,6 +29,7 @@ final class Config {
     int espLife = 120;                                         // seconds a corpse's box shows once found; 0: till you leave
     Map<Corpse, String> colors = new EnumMap<>(Corpse.class);  // ESP colour per corpse, "FFAA00"; none: Corpse.color
     boolean buggedPity = true;                                 // a title and jingle when mining doesn't move the tab's pity
+    boolean shaftHighlight = true;                             // a box and tracer to your mineshaft portal when it spawns
     Profit profit = new Profit();                              // the mining Profit Tracker
 
     int color(Corpse c) {

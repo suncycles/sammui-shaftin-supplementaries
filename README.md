@@ -10,6 +10,7 @@ also checkout my super epic gemstone overlay ([modrinth](https://modrinth.com/re
 ### features:
 - corpse esp w/ custom color and disappear time, hidden once you click a corpse (ty blade)
 - corpse mute 
+- mineshaft portal highlight + tracer when it spawns (ty blade)
 - title on shaft enter, once the shaft's loaded
 - built in routes from mining cult thread thing (skyhanni waypoint loader)
 - mining profit tracker (skysoft's)

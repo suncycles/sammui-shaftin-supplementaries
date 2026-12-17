@@ -42,6 +42,8 @@ final class ConfigScreen extends Screen {
                 .setTooltip(Tooltip.create(Component.literal("BUGGED PITY and a jingle when mining a block in the Glacite Tunnels doesn't move the tab's pity in 3 s")));
         addRenderableWidget(Button.builder(Component.literal("Mining Profit Tracker..."), b -> minecraft.gui.setScreen(new ProfitScreen(this)))
                 .bounds(x + 100, MORE, 198, 20).build());
+        addRenderableWidget(CycleButton.onOffBuilder(cfg.shaftHighlight).create(x + 300, MORE, 100, 20, Component.literal("Shaft tracer"), (b, v) -> cfg.shaftHighlight = v))
+                .setTooltip(Tooltip.create(Component.literal("A box and tracer to your mineshaft portal for 30 s when it spawns")));
         box(x, COL - 10, String.valueOf(cfg.espLife), s -> {
             if (s.matches("\\d{1,5}")) cfg.espLife = Integer.parseInt(s);
         }).setTooltip(Tooltip.create(Component.literal("Seconds each corpse's box shows once it's found; 0: till you leave")));

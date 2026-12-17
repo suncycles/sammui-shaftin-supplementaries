@@ -11,7 +11,8 @@ import at.hannibal2.skyhanni.data.model.waypoints.Waypoints;
 import at.hannibal2.skyhanni.events.IslandChangeEvent;
 import at.hannibal2.skyhanni.events.PlaySoundEvent;
 import at.hannibal2.skyhanni.events.SecondPassedEvent;
-import at.hannibal2.skyhanni.events.entity.EntityClickEvent;
+import at.hannibal2.skyhanni.events.chat.SkyHanniChatEvent;
+import at.hannibal2.skyhanni.events.entity.generic.EntityClickEvent;
 import at.hannibal2.skyhanni.events.mining.GlaciteMineshaftDetectEvent;
 import at.hannibal2.skyhanni.features.mining.glacitemineshaft.MineshaftDetection;
 import at.hannibal2.skyhanni.skyhannimodule.SkyHanniModule;
@@ -29,7 +30,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
 import java.util.Locale;
 
 /**
@@ -39,7 +39,7 @@ import java.util.Locale;
  * waypoint first, its chat message, /sho skip and the others). /sss load <shaft> does the same by hand, for a type as
  * SkyHanni names it (AMBE_1, RUBY_C, ...; or "peri 1"). Chat says ">> Loaded crystal route", ">> No route for Topaz 1
  * mineshaft", or, DETECT_MS into a mineshaft with no type from SkyHanni, ">> Failed to detect shaft". Also Corpse ESP
- * (CorpseEsp), the bugged pity alarm (BuggedPity) and the mining Profit Tracker (ProfitTracker). /sss alone opens the
+ * (CorpseEsp), the mineshaft portal tracer (ShaftHighlight), the bugged pity alarm (BuggedPity) and the mining Profit Tracker (ProfitTracker). /sss alone opens the
  * settings (ConfigScreen): with "Auto start route" off, or a route turned off there, entering doesn't load it (/sss load
  * still does).
  */
@@ -57,6 +57,7 @@ public final class ShaftCoords implements ClientModInitializer {
         SkyHanniEvents.INSTANCE.register(BuggedPity.INSTANCE);
         SkyHanniEvents.INSTANCE.register(ProfitTracker.INSTANCE);
         CorpseEsp.init();
+        ShaftHighlight.init();
         BuggedPity.INSTANCE.init();
         ProfitTracker.INSTANCE.init();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(
@@ -90,9 +91,14 @@ public final class ShaftCoords implements ClientModInitializer {
         });
     }
 
+    @HandleEvent(onlyOnIsland = IslandType.DWARVEN_MINES)  // the Glacite Tunnels are in it
+    public void onChat(SkyHanniChatEvent.Allow event) {
+        if (event.getCleanMessage().equals("MINESHAFT! A Mineshaft portal spawned nearby!")) Minecraft.getInstance().execute(ShaftHighlight::spawned);
+    }
+
     @HandleEvent(onlyOnIsland = IslandType.MINESHAFT)
     public void onEntityClick(EntityClickEvent event) {
-        CorpseEsp.clicked(event.getClickedEntity());
+        CorpseEsp.clicked(event.getEntity());
     }
 
     /** Mute Corpses, as YOTS Ball's: the Organ Donor's corpse sound, muted in every mineshaft (SkyHanni's waits till all are found). */
@@ -132,7 +138,6 @@ public final class ShaftCoords implements ClientModInitializer {
                     + (parsed == null ? "SkyHanni can't read " + file : "SkyHanni's routes aren't loaded: join Hypixel first") + ")");
             return;
         }
-        if (saved.getRoutes() == null) saved.setRoutes(new HashMap<>());
         saved.getRoutes().put(ROUTE, parsed.getFirst());
         LOG.info("{} mineshaft: loading {}", type, file);
         mc.player.connection.sendCommand("sho load " + ROUTE);
