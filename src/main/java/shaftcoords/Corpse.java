@@ -56,6 +56,16 @@ enum Corpse {
         return count;
     }
 
+    /** Corpse counts kept by name (the journal's) as the enum's, leaving out the kinds with none. */
+    static Map<Corpse, Integer> counts(Map<String, Integer> byName) {
+        Map<Corpse, Integer> count = new EnumMap<>(Corpse.class);
+        for (Corpse c : values()) {
+            int n = byName.getOrDefault(c.name(), 0);
+            if (n > 0) count.put(c, n);
+        }
+        return count;
+    }
+
     private static final Pattern TAB_LINE = Pattern.compile("\\s*(\\w+): (?:NOT )?LOOTED\\s*");
 
     /** "FFAA00" (or "#FFAA00") as RGB, or `fallback` if it isn't 6 hex digits. */

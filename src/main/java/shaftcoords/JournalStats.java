@@ -28,6 +28,18 @@ final class JournalStats {
     Map<String, Integer> shaftsWith = new TreeMap<>(); // Corpse to how many mineshafts held at least one
     List<Long> spawns = new ArrayList<>();             // ms from reaching the Glacite Tunnels to each portal spawning
 
+    /** One mineshaft you ran, kept for the journal's Recent Shafts (the last Journal.RECENT of them). */
+    static final class Shaft {
+        long at;                                        // when you entered it
+        String type = "";                               // SkyHanni's name for it, AMBE_1, once it detects it
+        long ms;                                        // the time you spent in it
+        long gemstones;                                 // gemstone blocks and panes you broke in it
+        double coins;                                   // coins picked up in it
+        Map<String, Long> items = new TreeMap<>();      // what it gave, priced as the Profit Tracker prices it
+        Map<String, Integer> held = new TreeMap<>();    // Corpse to how many it had
+        Map<String, Integer> looted = new TreeMap<>();  // Corpse to how many you opened
+    }
+
     static void bump(Map<String, Integer> counts, String key, int n) {
         counts.merge(key, n, Integer::sum);
     }
@@ -66,11 +78,6 @@ final class JournalStats {
     /** `value` an hour over the time spent, or 0 under a minute of it. */
     double perHour(double value) {
         return activeMs < 60_000 ? 0 : value * 3_600_000 / activeMs;
-    }
-
-    /** `value` a minute of time inside a mineshaft, or 0 under ten seconds of it. */
-    double perShaftMinute(double value) {
-        return shaftMs < 10_000 ? 0 : value * 60_000 / shaftMs;
     }
 
     /** `value` a mineshaft, or 0 with none. */

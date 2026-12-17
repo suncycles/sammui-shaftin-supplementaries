@@ -19,7 +19,9 @@ public final class CorpseCheck {
                 + check(Corpse.rgb("12345", 7) == 7 && Corpse.rgb("GGGGGG", 7) == 7 && Corpse.rgb(null, 7) == 7, "bad colours fall back")
                 + check(Corpse.fromTab(List.of("Frozen Corpses:", " Lapis: NOT LOOTED", " §9Lapis§f: §cNOT LOOTED", " Umber: LOOTED", " Tungsten: NOT LOOTED", " Mystery: NOT LOOTED", ""))
                         .equals(Map.of(Corpse.LAPIS, 2, Corpse.UMBER, 1, Corpse.TUNGSTEN, 1)), "the tab's Frozen Corpses")
-                + check(Corpse.fromTab(List.of("Frozen Corpses:")).isEmpty(), "the tab with no corpses yet");
+                + check(Corpse.fromTab(List.of("Frozen Corpses:")).isEmpty(), "the tab with no corpses yet")
+                + check(Corpse.counts(Map.of("LAPIS", 2, "VANGUARD", 0, "MYSTERY", 9)).equals(Map.of(Corpse.LAPIS, 2)),
+                        "counts kept by name read back as corpses, with none and unknown left out");
         System.out.println(fails == 0 ? "ok    corpses: gear to corpse, the tab, the title, colours" : fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }

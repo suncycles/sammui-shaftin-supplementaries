@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -22,7 +23,8 @@ import java.util.function.ToDoubleFunction;
  * with your personal bests — what your own mineshafts held and how long you waited for them. Read-only, three tabs.
  */
 final class JournalScreen extends Screen {
-    private static final List<String> TABS = List.of("Session", "Sessions", "Stats");
+    private static final List<String> TABS = List.of("Session", "Sessions", "Shafts", "Stats");
+    private static final List<String> SORTS = List.of("Recent", "Type", "Coins", "Broken", "Time");
     private static final int PAD = 6, ROW = 10, TOP = 48, CHART_H = 110, WHITE = 0xFFFFFFFF, BORDER = 0xFF303030, GREY = 0xAAAAAA;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMM d", Locale.ROOT);
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
@@ -43,7 +45,9 @@ final class JournalScreen extends Screen {
     }
 
     private final Screen parent;
-    private int tab = 2;
+    private int tab = TABS.size() - 1;
+    private int sort;  // of SORTS, how Recent Shafts is ordered
+    private List<JournalStats.Shaft> order = List.of();  // the shafts in that order, put in it once a rebuild, not once a frame
     private GuiGraphicsExtractor g;  // only while drawing, so the row helpers stay short
     private int px, pw, py, pb;      // the panel being filled: its text's left, its inner width, the next row's top, its bottom
     private int rh = ROW;            // a row's height, a pixel less on a short screen so the rows still fit the panel
@@ -61,6 +65,13 @@ final class JournalScreen extends Screen {
                 tab = t;
                 rebuild();
             }).bounds(8 + i * 72, 22, 70, 20).build());
+        }
+        if (tab == 2) {
+            order = sorted(Journal.INSTANCE.shafts());
+            addRenderableWidget(Button.builder(Component.literal("Sort: " + SORTS.get(sort)), b -> {
+                sort = (sort + 1) % SORTS.size();
+                rebuild();
+            }).bounds(8 + TABS.size() * 72, 22, 100, 20).build());
         }
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).bounds(width / 2 - 50, height - 26, 100, 20).build());
     }
@@ -81,6 +92,7 @@ final class JournalScreen extends Screen {
         switch (tab) {
             case 0 -> session(Journal.INSTANCE.session(), h);
             case 1 -> sessions(runs, h);
+            case 2 -> shafts(order, h);
             default -> stats(runs, h);
         }
     }
@@ -105,7 +117,6 @@ final class JournalScreen extends Screen {
         row("Coins", "§6" + ProfitStats.coins(Journal.coins(all)));
         row("Gemstones broken", ProfitStats.count(all.gemstones));
         row("Broken / shaft", JournalStats.one(all.perShaft(all.gemstones)));
-        row("Breaks / min", JournalStats.one(all.perShaftMinute(all.gemstones)));
         py += PAD;
         heading("Corpses looted");
         for (Corpse c : Corpse.values()) corpseRow(c, all);
@@ -125,7 +136,6 @@ final class JournalScreen extends Screen {
         row("Shafts / h", or(any, JournalStats.one(best(bests, r -> r.perHour(r.shafts)))));
         row("Shafts / session", or(any, ProfitStats.count((long) best(bests, r -> r.shafts))));
         row("Broken / shaft", or(any, JournalStats.one(best(bests, r -> r.perShaft(r.gemstones)))));
-        row("Breaks / min", or(any, JournalStats.one(best(bests, r -> r.perShaftMinute(r.gemstones)))));
         row("Lapis / shaft", or(any, JournalStats.one(best(bests, r -> r.perShaft(r.looted(Corpse.LAPIS))))));
         row("Powder / shaft", or(any, ProfitStats.count(Math.round(best(bests, r -> r.perShaft(r.powder))))));
         row("Gems / shaft", or(any, "≈" + JournalStats.one(best(bests, r -> r.perShaft(r.fineGems()))) + " §7Fine"));
@@ -221,7 +231,6 @@ final class JournalScreen extends Screen {
         row("Powder", "§b" + ProfitStats.count(live.powder));
         row("Coins", "§6" + ProfitStats.coins(Journal.coins(live)));
         row("Gemstones broken", ProfitStats.count(live.gemstones));
-        row("Breaks / min", JournalStats.one(live.perShaftMinute(live.gemstones)));
         row("Gems", JournalStats.one(live.fineGems()) + " Fine");
         row("Shafts / h", JournalStats.one(live.perHour(live.shafts)));
         double avg = live.avgSpawn();
@@ -236,6 +245,48 @@ final class JournalScreen extends Screen {
         heading("Shafts run");
         for (Map.Entry<String, Integer> e : desc(live.types))
             row(KIND_NAME.getOrDefault(e.getKey(), e.getKey()), ProfitStats.count(e.getValue()));
+    }
+
+    /** Recent Shafts: a block per mineshaft you ran, newest first unless you sort them another way. */
+    private void shafts(List<JournalStats.Shaft> sorted, int h) {
+        panel(8, TOP, width - 16, h);
+        if (sorted.isEmpty()) {
+            g.text(font, "§8No mineshafts yet", px, py, WHITE);
+            return;
+        }
+        int block = rh * 5 + 6, cols = Math.max(1, pw / 210), colW = pw / cols, rows = Math.max(1, (pb - py - 10) / block);
+        int shown = Math.min(sorted.size(), cols * rows);
+        for (int i = 0; i < shown; i++) shaft(sorted.get(i), px + i / rows * colW, py + i % rows * block);
+        if (sorted.size() > shown) g.text(font, "§8+" + (sorted.size() - shown) + " more", px, pb - 8, WHITE);
+    }
+
+    private void shaft(JournalStats.Shaft s, int x, int y) {
+        String held = Corpse.title(null, Corpse.counts(s.held)), opened = Corpse.title(null, Corpse.counts(s.looted));
+        g.text(font, "§f" + typeName(s.type) + (held.isEmpty() ? "" : " §8| " + held), x, y, WHITE);
+        g.text(font, "§7" + ProfitStats.time(s.ms) + " elapsed", x, y + rh, WHITE);
+        g.text(font, "§f" + ProfitStats.count(s.gemstones) + " §7Gemstones Broken", x, y + rh * 2, WHITE);
+        g.text(font, "§6" + ProfitStats.coins(Journal.coins(s)) + " §7Coins made", x, y + rh * 3, WHITE);
+        g.text(font, (opened.isEmpty() ? "§8None" : opened) + " §7Opened", x, y + rh * 4, WHITE);
+    }
+
+    private List<JournalStats.Shaft> sorted(List<JournalStats.Shaft> shafts) {
+        Map<JournalStats.Shaft, Double> worth = new HashMap<>();  // priced once each, not once a comparison
+        if (SORTS.get(sort).equals("Coins")) for (JournalStats.Shaft s : shafts) worth.put(s, Journal.coins(s));
+        Comparator<JournalStats.Shaft> by = switch (SORTS.get(sort)) {
+            case "Type" -> Comparator.comparing((JournalStats.Shaft s) -> typeName(s.type));
+            case "Coins" -> Comparator.comparingDouble((JournalStats.Shaft s) -> -worth.get(s));
+            case "Broken" -> Comparator.comparingLong((JournalStats.Shaft s) -> -s.gemstones);
+            case "Time" -> Comparator.comparingLong((JournalStats.Shaft s) -> -s.ms);
+            default -> Comparator.comparingLong((JournalStats.Shaft s) -> -s.at);
+        };
+        return shafts.stream().sorted(by.thenComparingLong(s -> -s.at)).toList();
+    }
+
+    /** A mineshaft type as you'd read it: AMBE_1 is "Amber 1"; one SkyHanni never named is "Unknown". */
+    private static String typeName(String type) {
+        if (type == null || type.isEmpty()) return "Unknown";
+        String kind = KIND_NAME.getOrDefault(type.substring(0, Math.min(4, type.length())), type);
+        return type.length() > 5 ? kind + " " + type.substring(5) : kind;
     }
 
     private void sessions(List<JournalStats> runs, int h) {

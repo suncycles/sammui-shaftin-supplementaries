@@ -54,9 +54,7 @@ public final class JournalCheck {
         fails += check(all.avgSpawn() == 90_000 && new JournalStats().avgSpawn() == 0, "average spawn");
         fails += check(a.perHour(a.shafts) == 20 && a.perShaft(a.powder) == 10_000 && a.perShaft(a.gemstones) == 120,
                 "per hour and per shaft");
-        fails += check(a.perShaftMinute(a.gemstones) == 60, "gemstone breaks a minute in a shaft");
-        fails += check(new JournalStats().perHour(5) == 0 && new JournalStats().perShaft(5) == 0
-                && new JournalStats().perShaftMinute(5) == 0, "nothing run: no rates");
+        fails += check(new JournalStats().perHour(5) == 0 && new JournalStats().perShaft(5) == 0, "nothing run: no rates");
         fails += check(Math.abs(all.shareWith(Corpse.LAPIS) - 11 / 12.0) < 1e-9 && all.shareWith(Corpse.VANGUARD) == 0, "corpses a shaft");
 
         fails += check(JournalStats.fine("FINE_JADE_GEM") == 1 && JournalStats.fine("FLAWED_JADE_GEM") == 1 / 80.0
