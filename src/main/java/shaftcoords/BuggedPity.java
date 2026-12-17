@@ -51,7 +51,7 @@ public final class BuggedPity {
         boolean pity = ore != null && MineshaftPityDisplay.PityBlock.Companion.getPityBlock(ore) != null;
         Block now = event.getNewState().getBlock();
         boolean broken = now == Blocks.AIR || now == Blocks.BEDROCK;  // not an ore growing back
-        if (!pity || !broken) return;  // every other block the server sends, and it sends a great many
+        if (!pity || !broken) return;
         LorenzVec at = event.getLocation();
         long when = System.currentTimeMillis();
         Minecraft.getInstance().execute(() -> {  // this comes on the packet thread; the watch and the player are the client thread's

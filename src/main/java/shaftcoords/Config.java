@@ -21,19 +21,20 @@ final class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     static final Config INSTANCE = load();
 
-    boolean autoStart = true;                                  // load a mineshaft's route when SkyHanni detects it
+    boolean autoStart = true;
+    boolean skipFirst = true;                                  // /shordered skipto 1 a second after entering a mineshaft
     Set<String> typesOff = new TreeSet<>();                    // mineshaft types that don't (by hand they still do)
     Map<String, String> routeFor = new TreeMap<>();            // a mineshaft type's route file, instead of Routes' table
-    boolean corpseEsp = true;                                  // a box round each corpse, through walls
-    boolean corpseTitle = true;                                // "PERI 1 2L 1U" on screen when corpses are found
-    boolean corpseLine = true;                                 // a line from your crosshair to the nearest corpse
-    boolean lineOnlyRich = false;                              // the line skips Tungsten and Umber corpses
-    boolean muteCorpses = true;                                // the Organ Donor's corpse sound (a harp note), in mineshafts
+    boolean corpseEsp = true;
+    boolean corpseTitle = true;
+    boolean corpseLine = true;
+    boolean lineOnlyRich = false;
+    boolean muteCorpses = true;
     int espLife = 120;                                         // seconds a corpse's box shows once found; 0: till you leave
     Map<Corpse, String> colors = new EnumMap<>(Corpse.class);  // ESP colour per corpse, "FFAA00"; none: Corpse.color
-    boolean buggedPity = true;                                 // a title and jingle when mining doesn't move the tab's pity
-    boolean shaftHighlight = true;                             // a box and tracer to your mineshaft portal when it spawns
-    Profit profit = new Profit();                              // the mining Profit Tracker
+    boolean buggedPity = true;
+    boolean shaftHighlight = true;
+    Profit profit = new Profit();
 
     int color(Corpse c) {
         return Corpse.rgb(colors.get(c), c.color);
@@ -53,7 +54,7 @@ final class Config {
         int x = -14, y = 54;                                   // the HUD's corner, GUI pixels; x < 0: from the right edge
         float scale = 0.8f;
         Set<String> excluded = new TreeSet<>(), custom = new TreeSet<>();  // items not tracked; items tracked besides the preset's
-        Map<String, String> itemSources = new TreeMap<>();     // an item's own price source
+        Map<String, String> itemSources = new TreeMap<>();
         String area = "ALL";                                   // shown: MINESHAFT, OUTSIDE or ALL (the two added up)
     }
 

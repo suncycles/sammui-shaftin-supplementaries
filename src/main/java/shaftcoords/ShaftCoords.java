@@ -24,6 +24,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,9 +45,10 @@ import java.util.TreeSet;
  * waypoint first, its chat message, /sho skip and the others). /sss load <shaft> does the same by hand, for a type as
  * SkyHanni names it (AMBE_1, RUBY_C, ...; or "peri 1"). Chat says ">> Loaded crystal route", ">> No route for Topaz 1
  * mineshaft", or, DETECT_MS into a mineshaft with no type from SkyHanni, ">> Failed to detect shaft". Also Corpse ESP
- * (CorpseEsp), the mineshaft portal tracer (ShaftHighlight), the bugged pity alarm (BuggedPity) and the mining Profit Tracker (ProfitTracker). /sss alone opens the
- * settings (ConfigScreen): with "Auto start route" off, or a route turned off there, entering doesn't load it (/sss load
- * still does).
+ * (CorpseEsp), the mineshaft portal tracer (ShaftHighlight), the bugged pity alarm (BuggedPity), the mining Profit
+ * Tracker (ProfitTracker, with Compactor keeping it honest) and the Shaft Journal (Journal). /sss alone opens the settings (ConfigScreen), /sss journal
+ * (/sj, /sssj) the journal: with "Auto start route" off, or a route turned off there, entering doesn't load it (/sss
+ * load still does).
  */
 @SkyHanniModule
 public final class ShaftCoords implements ClientModInitializer {
@@ -55,52 +57,81 @@ public final class ShaftCoords implements ClientModInitializer {
     /** Your own routes: any .txt here is offered beside the bundled ones, and one of this name is used instead of the bundled one. */
     static final Path ROUTES = FabricLoader.getInstance().getConfigDir().resolve("sammui-shaftin-supplementaries-routes");
     static final long DETECT_MS = 10_000;  // in a mineshaft this long with no type from SkyHanni: "Failed to detect shaft"
+    static final long SKIP_MS = 1000;      // after entering a mineshaft, before the route is sent back to its first waypoint
     private long enteredAt;                // when you entered the mineshaft, until its type is detected (0: not waiting)
-    private boolean openSettings;          // next tick: the chat that ran /sss has to close first
+    private long skipAt;                   // when to send /shordered skipto 1 (0: nothing to send)
+    private Screen pending;                // next tick: the chat that ran /sss has to close first
 
     @Override
     public void onInitializeClient() {
         SkyHanniEvents.INSTANCE.register(this);
         SkyHanniEvents.INSTANCE.register(BuggedPity.INSTANCE);
         SkyHanniEvents.INSTANCE.register(ProfitTracker.INSTANCE);
+        SkyHanniEvents.INSTANCE.register(Journal.INSTANCE);
+        SkyHanniEvents.INSTANCE.register(Compactor.INSTANCE);
         CorpseEsp.init();
         ShaftHighlight.init();
         BuggedPity.INSTANCE.init();
         ProfitTracker.INSTANCE.init();
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(
-                ClientCommands.literal("sss").executes(c -> {  // SAMMUI SHAFTIN SUPPLEMENTARIES
-                    openSettings = true;
-                    return 1;
-                }).then(ClientCommands.literal("load").then(ClientCommands.argument("shaft", StringArgumentType.greedyString()).executes(c -> {
-                    String type = StringArgumentType.getString(c, "shaft").trim().replace(' ', '_').toUpperCase(Locale.ROOT);  // "peri 1" too
-                    load(type, type, false);
-                    return 1;
-                })))));
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (!openSettings) return;
-            openSettings = false;
-            mc.gui.setScreen(new ConfigScreen());
+        Journal.INSTANCE.init();
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
+            dispatcher.register(ClientCommands.literal("sss").executes(c -> open(new ConfigScreen()))
+                    .then(ClientCommands.literal("journal").executes(c -> open(new JournalScreen(null))))
+                    .then(ClientCommands.literal("j").executes(c -> open(new JournalScreen(null))))
+                    .then(ClientCommands.literal("load").then(ClientCommands.argument("shaft", StringArgumentType.greedyString()).executes(c -> {
+                        String type = StringArgumentType.getString(c, "shaft").trim().replace(' ', '_').toUpperCase(Locale.ROOT);  // "peri 1" too
+                        load(type, type, false);
+                        return 1;
+                    }))));
+            dispatcher.register(ClientCommands.literal("sssj").executes(c -> open(new JournalScreen(null))));
+            dispatcher.register(ClientCommands.literal("sj").executes(c -> open(new JournalScreen(null))));
         });
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+    }
+
+    /** A command's screen, opened next tick: the chat that ran it has to close first. */
+    private int open(Screen screen) {
+        pending = screen;
+        return 1;
+    }
+
+    private void tick(Minecraft mc) {
+        if (pending != null) {
+            Screen screen = pending;
+            pending = null;
+            mc.gui.setScreen(screen);
+        }
+        if (skipAt == 0 || System.currentTimeMillis() < skipAt) return;
+        skipAt = 0;
+        if (Config.INSTANCE.skipFirst && mc.player != null) mc.player.connection.sendCommand("shordered skipto 1");
     }
 
     @HandleEvent
     public void onIslandChange(IslandChangeEvent event) {
-        enteredAt = event.getNewIsland() == IslandType.MINESHAFT && Config.INSTANCE.autoStart ? System.currentTimeMillis() : 0;
+        boolean shaft = event.getNewIsland() == IslandType.MINESHAFT;
+        long now = System.currentTimeMillis();
+        enteredAt = shaft && Config.INSTANCE.autoStart ? now : 0;
+        skipAt = shaft ? now + SKIP_MS : 0;
     }
 
     @HandleEvent
     public void onMineshaft(GlaciteMineshaftDetectEvent event) {
         enteredAt = 0;
         MineshaftDetection.MineshaftType type = event.getType();
-        Minecraft.getInstance().execute(() -> {  // on the client thread
+        Minecraft.getInstance().execute(() -> {
             CorpseEsp.shaft(type.name(), type.getColor().getChatColor());
+            Journal.INSTANCE.type(type.name());
             if (Config.INSTANCE.autoStart) load(type.name(), type.getDisplayName(), true);
         });
     }
 
     @HandleEvent(onlyOnIsland = IslandType.DWARVEN_MINES)  // the Glacite Tunnels are in it
     public void onChat(SkyHanniChatEvent.Allow event) {
-        if (event.getCleanMessage().equals("MINESHAFT! A Mineshaft portal spawned nearby!")) Minecraft.getInstance().execute(ShaftHighlight::spawned);
+        if (!event.getCleanMessage().equals("MINESHAFT! A Mineshaft portal spawned nearby!")) return;
+        Minecraft.getInstance().execute(() -> {
+            Journal.INSTANCE.spawned();
+            ShaftHighlight.spawned();
+        });
     }
 
     @HandleEvent(onlyOnIsland = IslandType.MINESHAFT)

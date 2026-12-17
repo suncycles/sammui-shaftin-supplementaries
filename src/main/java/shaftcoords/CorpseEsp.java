@@ -44,7 +44,7 @@ final class CorpseEsp {
 
     static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(CorpseEsp::tick);
-        LevelRenderEvents.BEFORE_GIZMOS.register(context -> render());  // just before the frame's gizmos are taken
+        LevelRenderEvents.BEFORE_GIZMOS.register(context -> render());
     }
 
     /** SkyHanni detected this mineshaft's type (AMBE_1, ...), its colour "§6": on the client thread. */
@@ -68,7 +68,7 @@ final class CorpseEsp {
             tab = Map.of();
             titled = false;
         }
-        if (mc.level == null || !IslandType.MINESHAFT.isInIsland() || !(cfg.corpseEsp || cfg.corpseTitle)) return;
+        if (mc.level == null || !IslandType.MINESHAFT.isInIsland()) return;
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof ArmorStand stand)) continue;
             UUID at = stand.getUUID();
@@ -82,7 +82,7 @@ final class CorpseEsp {
                     boots.getHoverName().getString());
             if (type != null) found.put(at, new Found(stand, type, System.currentTimeMillis(), false));
         }
-        if (titled || shaft == null || !cfg.corpseTitle) return;
+        if (titled || shaft == null) return;
         Map<Corpse, Integer> now = TabWidget.FROZEN_CORPSES.isActive()
                 ? Corpse.fromTab(TabWidget.FROZEN_CORPSES.getLines().stream().map(Component::getString).toList()) : Map.of();
         if (!now.equals(tab)) {
@@ -95,6 +95,8 @@ final class CorpseEsp {
             Map<Corpse, Integer> count = new EnumMap<>(Corpse.class);
             if (listed) count.putAll(tab);
             else for (Found f : found.values()) count.merge(f.type(), 1, Integer::sum);
+            Journal.INSTANCE.corpses(count);
+            if (!cfg.corpseTitle) return;
             mc.gui.hud.setTimes(5, 40, 10);
             mc.gui.hud.setSubtitle(Component.empty());
             mc.gui.hud.setTitle(Component.literal(Corpse.title(shaft, count)));
@@ -106,7 +108,7 @@ final class CorpseEsp {
         if (!(cfg.corpseEsp || cfg.corpseLine) || found.isEmpty()) return;
         long now = System.currentTimeMillis();
         Vec3 eye = Minecraft.getInstance().gameRenderer.mainCamera().position();
-        Found near = null;     // the one the line goes to: nearest your eye, of the kinds you want
+        Found near = null;
         double nearest = 0;
         for (Found f : found.values()) {
             long left = cfg.espLife * 1000L - (now - f.at());

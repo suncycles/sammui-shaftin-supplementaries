@@ -48,7 +48,19 @@ public final class MiningCheck {
         ProfitStats all = ProfitStats.sum(s, shaft);
         fails += check(all.items.equals(java.util.Map.of("GLACITE", 80L, "UMBER", 3L)) && all.coins == 10 && all.blocks == 4 && all.uptimeMs == 3000
                 && s.items.get("GLACITE") == 74, "in and out of mineshafts added up, neither changed");
-        System.out.println(fails == 0 ? "ok    mining: bugged pity, profit numbers" : fails + " failed");
+        fails += check(ProfitStats.eaten(80, 1, 80) == 80 && ProfitStats.eaten(160, 2, 80) == 160, "the compactor ate what it needed");
+        fails += check(ProfitStats.eaten(500, 1, 80) == 80, "a withdrawal alongside it isn't eaten");
+        fails += check(ProfitStats.eaten(40, 1, 80) == 40, "part of a craft from an earlier sack change");
+        fails += check(ProfitStats.eaten(80, 0, 80) == 0 && ProfitStats.eaten(0, 1, 80) == 0 && ProfitStats.eaten(80, 1, 0) == 0,
+                "nothing gained, nothing lost, or no recipe: nothing eaten");
+        java.util.Map<String, Long> tally = new java.util.LinkedHashMap<>(java.util.Map.of("FLAWED_RUBY_GEM", 100L));
+        ProfitStats.remove(tally, "FLAWED_RUBY_GEM", 80);
+        fails += check(tally.get("FLAWED_RUBY_GEM") == 20, "what the compactor ate comes off the tally");
+        ProfitStats.remove(tally, "FLAWED_RUBY_GEM", 80);
+        ProfitStats.remove(tally, "GLACITE", 5);
+        fails += check(tally.isEmpty(), "it stops at none, and an item never counted is left alone");
+
+        System.out.println(fails == 0 ? "ok    mining: bugged pity, profit numbers, the compactor" : fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
 

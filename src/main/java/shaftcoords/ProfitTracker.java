@@ -157,6 +157,11 @@ public final class ProfitTracker {
         };
     }
 
+    /** The compactor ate these (Compactor): off the tallies, since they were counted as they came in. */
+    void consumed(Map<String, Long> items) {
+        each(s -> items.forEach((item, n) -> ProfitStats.remove(s.items, item, n)));
+    }
+
     /** Resets a period in an area (ALL: both). */
     void reset(String period, String area) {
         boolean outside = !area.equals("MINESHAFT"), shaft = !area.equals("OUTSIDE");

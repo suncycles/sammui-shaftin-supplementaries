@@ -45,6 +45,8 @@ final class ConfigScreen extends Screen {
         auto.addChild(Button.builder(Component.literal("Config..."), b -> minecraft.gui.setScreen(new RoutesScreen(this))).width(60).build())
                 .setTooltip(Tooltip.create(Component.literal("Which route each mineshaft loads, and your own routes' folder")));
         rows.addChild(CommonLayouts.labeledElement(font, auto, Component.literal("Auto Load Route")));
+        toggle("Start at waypoint 1", "Send /shordered skipto 1 a second after entering a mineshaft, so the route starts at its first waypoint "
+                + "instead of the one nearest you", cfg.skipFirst, v -> cfg.skipFirst = v);
         toggle("Corpse ESP", "A box round each corpse found, through walls", cfg.corpseEsp, v -> cfg.corpseEsp = v);
         toggle("Corpse title", "The mineshaft and its corpses on screen when they're found: PERI 1 2L 1U", cfg.corpseTitle, v -> cfg.corpseTitle = v);
         toggle("Corpse line", "A line from your crosshair to the nearest corpse found, in its colour", cfg.corpseLine, v -> cfg.corpseLine = v);
@@ -64,6 +66,8 @@ final class ConfigScreen extends Screen {
             }));
         }
         rows.addChild(Button.builder(Component.literal("Mining Profit Tracker..."), b -> minecraft.gui.setScreen(new ProfitScreen(this)))
+                .width(CONTROL + 80).build());
+        rows.addChild(Button.builder(Component.literal("Shaft Journal..."), b -> minecraft.gui.setScreen(new JournalScreen(this)))
                 .width(CONTROL + 80).build());
         ScrollableLayout scroll = new ScrollableLayout(minecraft, rows, layout.getContentHeight());
         scroll.setMinWidth(340);  // the rows are narrower than the screen: don't let the scrollbar sit under the labels

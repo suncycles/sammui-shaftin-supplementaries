@@ -1,9 +1,12 @@
 package shaftcoords;
 
+import at.hannibal2.skyhanni.api.CompactorCraftApi;
+import at.hannibal2.skyhanni.data.SackApi;
 import at.hannibal2.skyhanni.events.ItemAddEvent;
 import at.hannibal2.skyhanni.utils.ItemPriceSource;
 import at.hannibal2.skyhanni.utils.ItemPriceUtils;
 import at.hannibal2.skyhanni.utils.ItemUtils;
+import at.hannibal2.skyhanni.utils.NeuInternalName;
 import at.hannibal2.skyhanni.utils.NeuItems;
 import net.minecraft.world.item.ItemStack;
 
@@ -22,6 +25,10 @@ final class Sh {
     private static final Method INTERNAL_NAME = find(ItemAddEvent.class, "getInternalName");
     private static final Method NAME = find(ItemUtils.class, "getRepoItemName", String.class);
     private static final Method STACK = find(NeuItems.class, "getItemStackOrNull", String.class);
+    private static final Method FROM_NAME = find(NeuInternalName.Companion.getClass(), "fromItemNameOrNull", String.class);
+    private static final Method UPGRADE = find(CompactorCraftApi.class, "getUpgradeOrNull", String.class);
+    private static final Method UPGRADE_RESULT = find(CompactorCraftApi.Upgrade.class, "getResult");
+    private static final Method SACK_ITEM = find(SackApi.SackChange.class, "getInternalName");
     private static final Method PRICE = find(ItemPriceUtils.class, "getPriceOrNull", String.class, ItemPriceSource.class, List.class);
     private record Price(Double value, long at) {}
     private static final Map<String, Price> prices = new HashMap<>();
@@ -48,6 +55,27 @@ final class Sh {
     /** The item an ItemAddEvent is for, "GLACITE". */
     static String internalName(ItemAddEvent e) {
         return (String) call(INTERNAL_NAME, e);
+    }
+
+    /** The item a sack change is for, "FLAWED_RUBY_GEM". */
+    static String internalName(SackApi.SackChange change) {
+        return (String) call(SACK_ITEM, change);
+    }
+
+    /** What the compactor makes of `item`, as SkyHanni reads it from the NEU recipes. */
+    record Compaction(int amount, String result) {}
+
+    /** How many of `item` the compactor takes and what it makes of them, or null if it doesn't compact it. */
+    static Compaction compaction(String item) {
+        Object found = call(UPGRADE, CompactorCraftApi.INSTANCE, item);
+        if (!(found instanceof CompactorCraftApi.Upgrade upgrade)) return null;  // null before the repo loads, too
+        String result = (String) call(UPGRADE_RESULT, upgrade);
+        return result == null ? null : new Compaction(upgrade.getBaseAmount(), result);
+    }
+
+    /** The item an in-game name is, "Enchanted Ice" to "ENCHANTED_ICE", or null if SkyHanni doesn't know it. */
+    static String item(String itemName) {
+        return (String) call(FROM_NAME, NeuInternalName.Companion, itemName);
     }
 
     /** The item's name with its rarity colour, "§aGlacite", or the internal name if SkyHanni doesn't know it. */

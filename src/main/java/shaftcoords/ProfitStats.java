@@ -34,6 +34,16 @@ final class ProfitStats {
         items.merge(item, amount, Long::sum);
     }
 
+    /** Takes `amount` of an item back off a tally, down to none: what the compactor ate (Compactor). */
+    static void remove(Map<String, Long> items, String item, long amount) {
+        items.computeIfPresent(item, (k, have) -> have > amount ? have - amount : null);
+    }
+
+    /** How many the compactor ate: what the sack lost, capped by what the `gained` compacted ones needed, `per` each. */
+    static long eaten(long lost, long gained, int per) {
+        return lost <= 0 || gained <= 0 || per <= 0 ? 0 : Math.min(lost, gained * per);
+    }
+
     /** a and b added up, a new one. */
     static ProfitStats sum(ProfitStats a, ProfitStats b) {
         ProfitStats s = new ProfitStats();
