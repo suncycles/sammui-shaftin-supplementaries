@@ -216,8 +216,14 @@ public final class ShaftCoords implements ClientModInitializer {
     static void openRoutes() {
         try {
             Files.createDirectories(ROUTES);
-            net.minecraft.util.Util.getPlatform().openPath(ROUTES);
-        } catch (IOException e) {
+            // 26.3 moved this onto Blaze3D, 26.2 has it on Util's OS, and neither call compiles against the other
+            try {
+                Class.forName("com.mojang.blaze3d.Blaze3D").getMethod("openPath", Path.class).invoke(null, ROUTES);
+            } catch (ClassNotFoundException | NoSuchMethodException old) {
+                Object os = net.minecraft.util.Util.getPlatform();
+                os.getClass().getMethod("openPath", Path.class).invoke(os, ROUTES);
+            }
+        } catch (IOException | ReflectiveOperationException e) {
             LOG.warn("Can't open {}", ROUTES, e);
         }
     }
