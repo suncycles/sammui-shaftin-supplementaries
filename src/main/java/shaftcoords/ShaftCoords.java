@@ -46,8 +46,8 @@ import java.util.TreeSet;
  * SkyHanni names it (AMBE_1, RUBY_C, ...; or "peri 1"). Chat says ">> Loaded crystal route", ">> No route for Topaz 1
  * mineshaft", or, DETECT_MS into a mineshaft with no type from SkyHanni, ">> Failed to detect shaft". Also Corpse ESP
  * (CorpseEsp), the mineshaft portal tracer (ShaftHighlight), the bugged pity alarm (BuggedPity), the mining Profit
- * Tracker (ProfitTracker, with Compactor keeping it honest) and the Shaft Journal (Journal). /sss alone opens the settings (ConfigScreen), /sss journal
- * (/sj, /sssj) the journal: with "Auto start route" off, or a route turned off there, entering doesn't load it (/sss
+ * Tracker (ProfitTracker, with Compactor keeping it honest) and the Shaft Journal (Journal). /sss alone opens the
+ * settings (ConfigScreen), /sss journal (/sj, /sssj) the journal: with "Auto start route" off, or a route turned off there, entering doesn't load it (/sss
  * load still does).
  */
 @SkyHanniModule

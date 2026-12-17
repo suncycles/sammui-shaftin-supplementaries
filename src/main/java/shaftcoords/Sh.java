@@ -6,9 +6,14 @@ import at.hannibal2.skyhanni.events.ItemAddEvent;
 import at.hannibal2.skyhanni.utils.ItemPriceSource;
 import at.hannibal2.skyhanni.utils.ItemPriceUtils;
 import at.hannibal2.skyhanni.utils.ItemUtils;
+import at.hannibal2.skyhanni.utils.LocationUtils;
+import at.hannibal2.skyhanni.utils.LorenzVec;
 import at.hannibal2.skyhanni.utils.NeuInternalName;
 import at.hannibal2.skyhanni.utils.NeuItems;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 import java.lang.reflect.Method;
 import java.util.HashMap;
@@ -16,9 +21,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * SkyHanni's item helpers. They take its NeuInternalName, a Kotlin inline class, so their names are mangled
- * ("getPriceOrNull-0mM9I0c") and Java can't name them: they're found by reflection, by the name before the '-'.
- * Prices are kept PRICE_MS. Anything that fails gives null (logged once).
+ * SkyHanni's helpers: its items, and whether a block change was a break of yours (BuggedPity, Journal).
+ *
+ * The item ones take its NeuInternalName, a Kotlin inline class, so their names are mangled ("getPriceOrNull-0mM9I0c")
+ * and Java can't name them: they're found by reflection, by the name before the '-'. Prices are kept PRICE_MS.
+ * Anything that fails gives null (logged once).
  */
 final class Sh {
     static final long PRICE_MS = 10_000;
@@ -55,6 +62,21 @@ final class Sh {
     /** The item an ItemAddEvent is for, "GLACITE". */
     static String internalName(ItemAddEvent e) {
         return (String) call(INTERNAL_NAME, e);
+    }
+
+    /** A server block change that took a block away, rather than an ore growing back. */
+    static boolean broken(net.minecraft.world.level.block.state.BlockState after) {
+        Block now = after.getBlock();
+        return now == Blocks.AIR || now == Blocks.BEDROCK;
+    }
+
+    /**
+     * The block at `at` was yours to break: near enough to have done it, with attack held. Hypixel breaks blocks
+     * server-side, so there's nothing else to go on; the player next to you mining within 7 blocks reads as you. On the
+     * client thread.
+     */
+    static boolean minedByYou(LorenzVec at) {
+        return LocationUtils.INSTANCE.distanceToPlayer(at) <= 7 && Minecraft.getInstance().options.keyAttack.isDown();
     }
 
     /** The item a sack change is for, "FLAWED_RUBY_GEM". */

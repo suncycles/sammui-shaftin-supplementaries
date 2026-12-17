@@ -7,11 +7,15 @@ import at.hannibal2.skyhanni.data.ItemAddManager;
 import at.hannibal2.skyhanni.events.IslandChangeEvent;
 import at.hannibal2.skyhanni.events.ItemAddEvent;
 import at.hannibal2.skyhanni.events.PurseChangeEvent;
+import at.hannibal2.skyhanni.events.ServerBlockChangeEvent;
 import at.hannibal2.skyhanni.events.mining.CorpseLootedEvent;
 import at.hannibal2.skyhanni.events.mining.PowderEvent;
+import at.hannibal2.skyhanni.features.mining.OreBlock;
+import at.hannibal2.skyhanni.features.mining.OreCategory;
 import at.hannibal2.skyhanni.skyhannimodule.SkyHanniModule;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import at.hannibal2.skyhanni.utils.LorenzVec;
 import kotlin.Pair;
 import net.minecraft.client.Minecraft;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -29,8 +33,8 @@ import java.util.TreeMap;
 /**
  * The Shaft Journal's log (shown by JournalScreen, /sss journal): a session a game launch, from the first Glacite
  * Mineshaft you enter — the mineshafts you ran and their kinds, which corpses they held (counted by CorpseEsp from the
- * tab's Frozen Corpses widget) and which you looted, what they gave you, the time you spent in a mineshaft or the
- * Glacite Tunnels, and how long each mineshaft took to spawn. Kept in FILE, every session of them, so the all-time
+ * tab's Frozen Corpses widget) and which you looted, what they gave you, the gemstone blocks you broke, the time you
+ * spent in a mineshaft and in the Glacite Tunnels waiting for one, and how long each mineshaft took to spawn. Kept in FILE, every session of them, so the all-time
  * numbers and the personal bests are yours alone. What a haul is worth is priced as the Profit Tracker prices it, by
  * its price source and gemstone setting, so the two never disagree.
  *
@@ -164,6 +168,23 @@ public final class Journal {
         dirty = true;
     }
 
+    /**
+     * A gemstone block you broke in a mineshaft. Hypixel breaks blocks server-side, so this is every block change the
+     * server sends, filtered down to a break, of a gemstone, that is yours (Sh.minedByYou: the next player over mining
+     * beside you counts as you).
+     */
+    @HandleEvent
+    public void onBlockChange(ServerBlockChangeEvent event) {
+        OreBlock ore = OreBlock.Companion.getByStateOrNull(event.getOldState());
+        if (ore == null || ore.getCategory() != OreCategory.GEMSTONE || !Sh.broken(event.getNewState())) return;
+        LorenzVec at = event.getLocation();
+        Minecraft.getInstance().execute(() -> {  // this comes on the packet thread; the player is the client thread's
+            if (run == null || !IslandType.MINESHAFT.isInIsland() || !Sh.minedByYou(at)) return;
+            run.gemstones++;
+            dirty = true;
+        });
+    }
+
     @HandleEvent
     public void onPurse(PurseChangeEvent event) {
         if (run == null || !IslandType.MINESHAFT.isInIsland() || event.getCoins() <= 0
@@ -196,8 +217,10 @@ public final class Journal {
     private void tick() {
         long now = System.currentTimeMillis(), dt = Math.min(now - lastTick, 1000);  // a stall isn't time shafting
         lastTick = now;
-        if (run != null && dt > 0 && (IslandType.MINESHAFT.isInIsland() || IslandType.DWARVEN_MINES.isInIsland())) {
+        boolean shaft = run != null && IslandType.MINESHAFT.isInIsland();
+        if (run != null && dt > 0 && (shaft || IslandType.DWARVEN_MINES.isInIsland())) {
             run.activeMs += dt;
+            if (shaft) run.shaftMs += dt;
             dirty = true;
         }
         if (dirty && now - savedAt > SAVE_MS) save();

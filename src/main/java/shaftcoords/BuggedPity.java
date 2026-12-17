@@ -9,15 +9,12 @@ import at.hannibal2.skyhanni.events.WidgetUpdateEvent;
 import at.hannibal2.skyhanni.features.mining.MineshaftPityDisplay;
 import at.hannibal2.skyhanni.features.mining.OreBlock;
 import at.hannibal2.skyhanni.events.ServerBlockChangeEvent;
-import at.hannibal2.skyhanni.utils.LocationUtils;
 import at.hannibal2.skyhanni.utils.LorenzVec;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 
 /**
  * Bugged pity alarm: mine a block that counts towards Glacite Mineshaft pity in the Glacite Tunnels and, if the tab's
@@ -49,15 +46,11 @@ public final class BuggedPity {
     public void onBlockChange(ServerBlockChangeEvent event) {
         OreBlock ore = OreBlock.Companion.getByStateOrNull(event.getOldState());
         boolean pity = ore != null && MineshaftPityDisplay.PityBlock.Companion.getPityBlock(ore) != null;
-        Block now = event.getNewState().getBlock();
-        boolean broken = now == Blocks.AIR || now == Blocks.BEDROCK;  // not an ore growing back
-        if (!pity || !broken) return;
+        if (!pity || !Sh.broken(event.getNewState())) return;
         LorenzVec at = event.getLocation();
         long when = System.currentTimeMillis();
         Minecraft.getInstance().execute(() -> {  // this comes on the packet thread; the watch and the player are the client thread's
-            boolean mine = LocationUtils.INSTANCE.distanceToPlayer(at) <= 7
-                    && Minecraft.getInstance().options.keyAttack.isDown();  // not the next player over
-            if (Config.INSTANCE.buggedPity && mine && MiningApi.INSTANCE.inGlacialTunnels()) watch.mined(when);
+            if (Config.INSTANCE.buggedPity && Sh.minedByYou(at) && MiningApi.INSTANCE.inGlacialTunnels()) watch.mined(when);
         });
     }
 

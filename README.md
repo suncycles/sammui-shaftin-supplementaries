@@ -16,5 +16,5 @@ also checkout my super epic gemstone overlay ([modrinth](https://modrinth.com/re
 - mining profit tracker (skysoft's), with personal compactor hauls counted once instead of twice
 - bugged pity alarm (somewhat prone to false positives: it goes by the tab widget, which only refreshes every few seconds)
 - route starts at waypoint 1 a second after you enter a shaft (/shordered skipto 1)
-- shaft journal (/sj, /sssj, /sss journal): shafts, sessions, powder, coins, corpses, spawn times, shaft types and personal bests, all your own (coins priced the way the profit tracker prices them)
+- shaft journal (/sj, /sssj, /sss journal): shafts, sessions, powder, coins, corpses, gemstones broken, spawn times, shaft types and personal bests, all your own (coins priced the way the profit tracker prices them)
 

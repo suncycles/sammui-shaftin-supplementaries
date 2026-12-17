@@ -10,8 +10,10 @@ public final class JournalCheck {
         JournalStats a = new JournalStats();
         a.startedAt = 1000;
         a.activeMs = 1_800_000;
+        a.shaftMs = 1_200_000;
         a.shafts = 10;
         a.powder = 100_000;
+        a.gemstones = 1200;
         a.coins = 5000;
         a.items.put("FINE_RUBY_GEM", 300L);
         a.items.put("GLACITE", 64L);
@@ -24,8 +26,10 @@ public final class JournalCheck {
         JournalStats b = new JournalStats();
         b.startedAt = 2000;
         b.activeMs = 300_000;
+        b.shaftMs = 120_000;
         b.shafts = 2;
         b.powder = 10_000;
+        b.gemstones = 180;
         b.coins = 500;
         b.items.put("FINE_RUBY_GEM", 20L);
         b.types.put("RUBY", 2);
@@ -37,7 +41,7 @@ public final class JournalCheck {
 
         JournalStats all = JournalStats.sum(List.of(a, b));
         fails += check(all.startedAt == 1000 && all.activeMs == 2_100_000 && all.shafts == 12 && all.powder == 110_000
-                && all.coins == 5500, "sessions add up");
+                && all.coins == 5500 && all.gemstones == 1380 && all.shaftMs == 1_320_000, "sessions add up");
         fails += check(all.items.equals(Map.of("FINE_RUBY_GEM", 320L, "GLACITE", 64L))
                 && all.types.equals(Map.of("AMBE", 7, "RUBY", 2)) && all.spawns.size() == 3, "their tables add up");
         fails += check(all.looted(Corpse.LAPIS) == 15 && all.shaftsWith.get("LAPIS") == 11
@@ -48,8 +52,11 @@ public final class JournalCheck {
                 "neither session changed");
 
         fails += check(all.avgSpawn() == 90_000 && new JournalStats().avgSpawn() == 0, "average spawn");
-        fails += check(a.perHour(a.shafts) == 20 && a.perShaft(a.powder) == 10_000, "per hour and per shaft");
-        fails += check(new JournalStats().perHour(5) == 0 && new JournalStats().perShaft(5) == 0, "nothing run: no rates");
+        fails += check(a.perHour(a.shafts) == 20 && a.perShaft(a.powder) == 10_000 && a.perShaft(a.gemstones) == 120,
+                "per hour and per shaft");
+        fails += check(a.perShaftMinute(a.gemstones) == 60, "gemstone breaks a minute in a shaft");
+        fails += check(new JournalStats().perHour(5) == 0 && new JournalStats().perShaft(5) == 0
+                && new JournalStats().perShaftMinute(5) == 0, "nothing run: no rates");
         fails += check(Math.abs(all.shareWith(Corpse.LAPIS) - 11 / 12.0) < 1e-9 && all.shareWith(Corpse.VANGUARD) == 0, "corpses a shaft");
 
         fails += check(JournalStats.fine("FINE_JADE_GEM") == 1 && JournalStats.fine("FLAWED_JADE_GEM") == 1 / 80.0

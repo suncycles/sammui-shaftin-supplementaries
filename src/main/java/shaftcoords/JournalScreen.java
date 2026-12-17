@@ -46,6 +46,7 @@ final class JournalScreen extends Screen {
     private int tab = 2;
     private GuiGraphicsExtractor g;  // only while drawing, so the row helpers stay short
     private int px, pw, py, pb;      // the panel being filled: its text's left, its inner width, the next row's top, its bottom
+    private int rh = ROW;            // a row's height, a pixel less on a short screen so the rows still fit the panel
 
     JournalScreen(Screen parent) {
         super(Component.literal("Shaft Journal"));
@@ -76,6 +77,7 @@ final class JournalScreen extends Screen {
         g.text(font, "§f§lShaft §bJournal", 8, 8, WHITE);
         List<JournalStats> runs = Journal.INSTANCE.runs();
         int h = Math.max(24, height - TOP - 46);
+        rh = h >= 300 ? ROW : ROW - 1;
         switch (tab) {
             case 0 -> session(Journal.INSTANCE.session(), h);
             case 1 -> sessions(runs, h);
@@ -98,8 +100,12 @@ final class JournalScreen extends Screen {
         row("Shafts", ProfitStats.count(all.shafts));
         row("Sessions", ProfitStats.count(runs.size()));
         row("Time shafting", ProfitStats.time(all.activeMs));
+        row("In shafts", ProfitStats.time(all.shaftMs));
         row("Powder", "§b" + ProfitStats.count(all.powder));
         row("Coins", "§6" + ProfitStats.coins(Journal.coins(all)));
+        row("Gemstones broken", ProfitStats.count(all.gemstones));
+        row("Broken / shaft", JournalStats.one(all.perShaft(all.gemstones)));
+        row("Breaks / min", JournalStats.one(all.perShaftMinute(all.gemstones)));
         py += PAD;
         heading("Corpses looted");
         for (Corpse c : Corpse.values()) corpseRow(c, all);
@@ -118,6 +124,8 @@ final class JournalScreen extends Screen {
         row("Fastest session", fastAvg == 0 ? "§8—" : ProfitStats.time(Math.round(fastAvg)) + " §7avg");
         row("Shafts / h", or(any, JournalStats.one(best(bests, r -> r.perHour(r.shafts)))));
         row("Shafts / session", or(any, ProfitStats.count((long) best(bests, r -> r.shafts))));
+        row("Broken / shaft", or(any, JournalStats.one(best(bests, r -> r.perShaft(r.gemstones)))));
+        row("Breaks / min", or(any, JournalStats.one(best(bests, r -> r.perShaftMinute(r.gemstones)))));
         row("Lapis / shaft", or(any, JournalStats.one(best(bests, r -> r.perShaft(r.looted(Corpse.LAPIS))))));
         row("Powder / shaft", or(any, ProfitStats.count(Math.round(best(bests, r -> r.perShaft(r.powder))))));
         row("Gems / shaft", or(any, "≈" + JournalStats.one(best(bests, r -> r.perShaft(r.fineGems()))) + " §7Fine"));
@@ -209,8 +217,11 @@ final class JournalScreen extends Screen {
         row("Started", live.startedAt == 0 ? "§8—" : CLOCK.format(Instant.ofEpochMilli(live.startedAt).atZone(ZoneId.systemDefault())));
         row("Shafts", ProfitStats.count(live.shafts));
         row("Time shafting", ProfitStats.time(live.activeMs));
+        row("In shafts", ProfitStats.time(live.shaftMs));
         row("Powder", "§b" + ProfitStats.count(live.powder));
         row("Coins", "§6" + ProfitStats.coins(Journal.coins(live)));
+        row("Gemstones broken", ProfitStats.count(live.gemstones));
+        row("Breaks / min", JournalStats.one(live.perShaftMinute(live.gemstones)));
         row("Gems", JournalStats.one(live.fineGems()) + " Fine");
         row("Shafts / h", JournalStats.one(live.perHour(live.shafts)));
         double avg = live.avgSpawn();
@@ -230,7 +241,7 @@ final class JournalScreen extends Screen {
     private void sessions(List<JournalStats> runs, int h) {
         panel(8, TOP, width - 16, h);
         tableRow(new String[]{"Date", "Shafts", "Time", "Powder", "Avg spawn"}, true);
-        int fits = Math.max(1, (h - PAD * 2 - 12) / ROW);
+        int fits = Math.max(1, (h - PAD * 2 - 12) / rh);
         List<JournalStats> newest = runs.reversed();
         int shown = Math.min(newest.size(), newest.size() > fits ? fits - 1 : fits);
         for (int i = 0; i < shown; i++) {
@@ -268,7 +279,7 @@ final class JournalScreen extends Screen {
     private void row(String label, String value, int argb) {
         g.text(font, "§7" + label, px, py, WHITE);
         g.text(font, value, px + pw - font.width(value), py, argb);
-        py += ROW;
+        py += rh;
     }
 
     /** A corpse's row: how many you looted, in its own colour, and what they gave at the Profit Tracker's prices. */
@@ -277,7 +288,7 @@ final class JournalScreen extends Screen {
         g.text(font, "§7" + capital(c.name()), px, py, WHITE);
         g.text(font, worth, px + pw - font.width(worth), py, WHITE);
         g.text(font, num, px + pw - font.width(worth) - 4 - font.width(num), py, 0xFF000000 | c.color);
-        py += ROW;
+        py += rh;
     }
 
     /** A name, a bar of `frac`, and `right` at the end of the row. */
@@ -286,7 +297,7 @@ final class JournalScreen extends Screen {
         int rw = font.width(right), barX = px + 58;
         bar(barX, py + 1, px + pw - rw - 4 - barX, 6, frac, rgb);
         g.text(font, right, px + pw - rw, py, WHITE);
-        py += ROW;
+        py += rh;
     }
 
     private void bar(int x, int y, int w, int h, double frac, int rgb) {
@@ -304,7 +315,7 @@ final class JournalScreen extends Screen {
             String s = (head ? "§7" : "§f") + cells[i];
             g.text(font, s, px + (i + 1) * cw - font.width(s), py, WHITE);
         }
-        py += head ? 12 : ROW;
+        py += head ? 12 : rh;
     }
 
     private static double best(List<JournalStats> runs, ToDoubleFunction<JournalStats> of) {

@@ -16,8 +16,10 @@ final class JournalStats {
 
     long startedAt;                                    // epoch ms of the session's first mineshaft
     long activeMs;                                     // time in a mineshaft or the Glacite Tunnels since then
+    long shaftMs;                                      // of that, the time inside a mineshaft
     int shafts;
     long powder;
+    long gemstones;                                    // gemstone blocks you broke in a mineshaft
     double coins;                                      // coins picked up in a mineshaft
     Map<String, Long> items = new TreeMap<>();         // what the mineshafts gave, by internal name (the Profit Tracker's items)
     Map<String, Integer> types = new TreeMap<>();      // mineshaft kind (AMBE, RUBY) to how many of it you ran
@@ -36,8 +38,10 @@ final class JournalStats {
         for (JournalStats r : runs) {
             if (s.startedAt == 0 || r.startedAt != 0 && r.startedAt < s.startedAt) s.startedAt = r.startedAt;
             s.activeMs += r.activeMs;
+            s.shaftMs += r.shaftMs;
             s.shafts += r.shafts;
             s.powder += r.powder;
+            s.gemstones += r.gemstones;
             s.coins += r.coins;
             r.items.forEach((k, v) -> s.items.merge(k, v, Long::sum));
             r.types.forEach((k, v) -> bump(s.types, k, v));
@@ -62,6 +66,11 @@ final class JournalStats {
     /** `value` an hour over the time spent, or 0 under a minute of it. */
     double perHour(double value) {
         return activeMs < 60_000 ? 0 : value * 3_600_000 / activeMs;
+    }
+
+    /** `value` a minute of time inside a mineshaft, or 0 under ten seconds of it. */
+    double perShaftMinute(double value) {
+        return shaftMs < 10_000 ? 0 : value * 60_000 / shaftMs;
     }
 
     /** `value` a mineshaft, or 0 with none. */
