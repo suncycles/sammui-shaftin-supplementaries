@@ -19,6 +19,7 @@ import at.hannibal2.skyhanni.skyhannimodule.SkyHanniModule;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import kotlin.Pair;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -30,7 +31,11 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.TreeSet;
 
 /**
  * SAMMUI SHAFTIN SUPPLEMENTARIES, a SkyHanni addon: the moment SkyHanni's Mineshaft Detection knows which Glacite Mineshaft you're in,
@@ -47,6 +52,8 @@ import java.util.Locale;
 public final class ShaftCoords implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("sammui-shaftin-supplementaries");
     static final String ROUTE = "shaftcoords";
+    /** Your own routes: any .txt here is offered beside the bundled ones, and one of this name is used instead of the bundled one. */
+    static final Path ROUTES = FabricLoader.getInstance().getConfigDir().resolve("sammui-shaftin-supplementaries-routes");
     static final long DETECT_MS = 10_000;  // in a mineshaft this long with no type from SkyHanni: "Failed to detect shaft"
     private long enteredAt;                // when you entered the mineshaft, until its type is detected (0: not waiting)
     private boolean openSettings;          // next tick: the chat that ran /sss has to close first
@@ -121,13 +128,13 @@ public final class ShaftCoords implements ClientModInitializer {
     private static void load(String type, String name, boolean auto) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        String file = Routes.file(type);
-        if (file == null) {
+        String file = Config.INSTANCE.routeFor.getOrDefault(type, Routes.file(type));
+        if (file == null || file.isEmpty()) {
             say("§e>> No route for " + name + "§e mineshaft");
             return;
         }
         String route = Routes.name(file);
-        if (auto && Config.INSTANCE.routesOff.contains(file)) {
+        if (auto && Config.INSTANCE.typesOff.contains(type)) {
             say("§e>> The " + route + " route is turned off (/sss)");
             return;
         }
@@ -149,13 +156,38 @@ public final class ShaftCoords implements ClientModInitializer {
         if (mc.player != null) mc.player.sendSystemMessage(Component.literal(message));
     }
 
-    /** A bundled route's text, or "" if it isn't there. */
+    /** A route's text: yours from ROUTES if it's there, else the bundled one, else "". */
     private static String read(String file) {
-        try (InputStream in = ShaftCoords.class.getResourceAsStream("/routes/" + file)) {
-            return in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
+        Path own = ROUTES.resolve(Path.of(file).getFileName());  // a name only: not a path out of the folder
+        try {
+            if (Files.isRegularFile(own)) return Files.readString(own);
+            try (InputStream in = ShaftCoords.class.getResourceAsStream("/routes/" + file)) {
+                return in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        } catch (IOException | RuntimeException e) {
             LOG.warn("Can't read route {}", file, e);
             return "";
+        }
+    }
+
+    /** Every route to choose from: the bundled ones and yours, by file name. */
+    static List<String> routeFiles() {
+        TreeSet<String> files = new TreeSet<>(Routes.files());
+        try (var own = Files.list(ROUTES)) {
+            own.map(p -> p.getFileName().toString()).filter(f -> f.endsWith(".txt")).forEach(files::add);
+        } catch (IOException e) {
+            LOG.debug("No routes folder at {} yet", ROUTES);
+        }
+        return List.copyOf(files);
+    }
+
+    /** Opens the routes folder in your file manager, making it first if it isn't there. */
+    static void openRoutes() {
+        try {
+            Files.createDirectories(ROUTES);
+            net.minecraft.util.Util.getPlatform().openPath(ROUTES);
+        } catch (IOException e) {
+            LOG.warn("Can't open {}", ROUTES, e);
         }
     }
 }

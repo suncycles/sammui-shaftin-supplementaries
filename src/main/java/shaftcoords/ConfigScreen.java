@@ -4,25 +4,32 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.layouts.CommonLayouts;
+import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
-import java.util.List;
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * /sss: SAMMUI SHAFTIN SUPPLEMENTARIES' settings (Config), saved when you close it. The main toggles, the Profit Tracker's
- * (ProfitScreen), the ESP's life and its colours (hex, a swatch beside each), and a button per route: green loads when you
- * enter its mineshaft, red doesn't.
+ * /sss: SAMMUI SHAFTIN SUPPLEMENTARIES' settings (Config), saved when you close it. A setting a row, its name on the left
+ * and its control on the right, scrolling between the title and Done, as the game's own option screens: the toggles, the
+ * ESP's life and its colours (hex, a swatch beside each), and the Profit Tracker's (ProfitScreen) and Auto Load Route's
+ * (RoutesScreen) own screens.
  */
 final class ConfigScreen extends Screen {
-    private static final int W = 400, COL = 80;  // the settings' width, centred; a colour's column
-    private static final int TOGGLES = 22, MORE = 44, BOXES = 80, ROUTES = 118;  // rows' tops
-    private static final int GREY = 0xFFA0A0A0;
+    private static final int CONTROL = 100, BOX = 60, ROW = 20, SWATCH = 18;
     private final Config cfg = Config.INSTANCE;
+    private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this);
+    private final Map<Corpse, EditBox> swatches = new EnumMap<>(Corpse.class);  // the colour boxes, for the swatch beside each
+    private LinearLayout rows;
 
     ConfigScreen() {
         super(Component.literal("SAMMUI SHAFTIN SUPPLEMENTARIES"));
@@ -30,69 +37,80 @@ final class ConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        int x = (width - W) / 2;
-        addRenderableWidget(CycleButton.onOffBuilder(cfg.autoStart).create(x, TOGGLES, 98, 20, Component.literal("Auto route"), (b, v) -> cfg.autoStart = v))
-                .setTooltip(Tooltip.create(Component.literal("Auto start route: load the mineshaft's route when SkyHanni detects it")));
-        addRenderableWidget(CycleButton.onOffBuilder(cfg.corpseEsp).create(x + 100, TOGGLES, 98, 20, Component.literal("Corpse ESP"), (b, v) -> cfg.corpseEsp = v));
-        addRenderableWidget(CycleButton.onOffBuilder(cfg.corpseTitle).create(x + 200, TOGGLES, 98, 20, Component.literal("Title"), (b, v) -> cfg.corpseTitle = v))
-                .setTooltip(Tooltip.create(Component.literal("The mineshaft and its corpses on screen when they're found: PERI 1 2L 1U")));
-        addRenderableWidget(CycleButton.onOffBuilder(cfg.muteCorpses).create(x + 300, TOGGLES, 100, 20, Component.literal("Mute corpses"), (b, v) -> cfg.muteCorpses = v))
-                .setTooltip(Tooltip.create(Component.literal("Mute the Organ Donor's corpse sound in every mineshaft")));
-        addRenderableWidget(CycleButton.onOffBuilder(cfg.buggedPity).create(x, MORE, 98, 20, Component.literal("Bugged pity"), (b, v) -> cfg.buggedPity = v))
-                .setTooltip(Tooltip.create(Component.literal("BUGGED PITY and a jingle when mining a block in the Glacite Tunnels doesn't move the tab's pity in 3 s")));
-        addRenderableWidget(Button.builder(Component.literal("Mining Profit Tracker..."), b -> minecraft.gui.setScreen(new ProfitScreen(this)))
-                .bounds(x + 100, MORE, 198, 20).build());
-        addRenderableWidget(CycleButton.onOffBuilder(cfg.shaftHighlight).create(x + 300, MORE, 100, 20, Component.literal("Shaft tracer"), (b, v) -> cfg.shaftHighlight = v))
-                .setTooltip(Tooltip.create(Component.literal("A box and tracer to your mineshaft portal for 30 s when it spawns")));
-        box(x, COL - 10, String.valueOf(cfg.espLife), s -> {
+        swatches.clear();
+        layout.addTitleHeader(title, font);
+        rows = LinearLayout.vertical().spacing(4);
+        LinearLayout auto = LinearLayout.horizontal().spacing(4);
+        auto.addChild(onOff("Auto Load Route", "Load the mineshaft's route when SkyHanni detects it", cfg.autoStart, v -> cfg.autoStart = v));
+        auto.addChild(Button.builder(Component.literal("Config..."), b -> minecraft.gui.setScreen(new RoutesScreen(this))).width(60).build())
+                .setTooltip(Tooltip.create(Component.literal("Which route each mineshaft loads, and your own routes' folder")));
+        rows.addChild(CommonLayouts.labeledElement(font, auto, Component.literal("Auto Load Route")));
+        toggle("Corpse ESP", "A box round each corpse found, through walls", cfg.corpseEsp, v -> cfg.corpseEsp = v);
+        toggle("Corpse title", "The mineshaft and its corpses on screen when they're found: PERI 1 2L 1U", cfg.corpseTitle, v -> cfg.corpseTitle = v);
+        toggle("Corpse line", "A line from your crosshair to the nearest corpse found, in its colour", cfg.corpseLine, v -> cfg.corpseLine = v);
+        toggle("Line skips Tungsten and Umber", "The corpse line ignores those two; their boxes stay", cfg.lineOnlyRich, v -> cfg.lineOnlyRich = v);
+        toggle("Mute corpses", "Mute the Organ Donor's corpse sound in every mineshaft", cfg.muteCorpses, v -> cfg.muteCorpses = v);
+        toggle("Bugged Pity Alert", "BUGGED PITY and a jingle when mining a block in the Glacite Tunnels doesn't move the tab's pity in 5 s. "
+                + "Somewhat prone to false positives: the tab widget only refreshes every few seconds, so a slow update looks like a bugged one",
+                cfg.buggedPity, v -> cfg.buggedPity = v);
+        toggle("Shaft tracer", "A box and tracer to your mineshaft portal for 30 s when it spawns", cfg.shaftHighlight, v -> cfg.shaftHighlight = v);
+        box("ESP life (s)", "Seconds each corpse's box shows once it's found; 0: till you leave", String.valueOf(cfg.espLife), s -> {
             if (s.matches("\\d{1,5}")) cfg.espLife = Integer.parseInt(s);
-        }).setTooltip(Tooltip.create(Component.literal("Seconds each corpse's box shows once it's found; 0: till you leave")));
-        Corpse[] corpses = Corpse.values();
-        for (int i = 0; i < corpses.length; i++) {
-            Corpse c = corpses[i];
-            box(x + COL * (i + 1), COL - 22, String.format("%06X", cfg.color(c)), s -> {
+        });
+        for (Corpse c : Corpse.values()) {
+            String name = c.name().charAt(0) + c.name().substring(1).toLowerCase(Locale.ROOT);
+            swatches.put(c, box(name + " colour", null, String.format("%06X", cfg.color(c)), s -> {
                 if (Corpse.rgb(s, -1) >= 0) cfg.colors.put(c, s.replace("#", "").toUpperCase(Locale.ROOT));
-            });
+            }));
         }
-        List<String> files = Routes.files();
-        for (int i = 0; i < files.size(); i++) {
-            String file = files.get(i);
-            addRenderableWidget(Button.builder(route(file), b -> {
-                if (!cfg.routesOff.remove(file)) cfg.routesOff.add(file);
-                b.setMessage(route(file));
-            }).bounds(x + i % 5 * 80, ROUTES + i / 5 * 22, 78, 20).build());
-        }
-        int under = ROUTES + (files.size() + 4) / 5 * 22 + 6;
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).bounds(width / 2 - 75, under, 150, 20).build());
+        rows.addChild(Button.builder(Component.literal("Mining Profit Tracker..."), b -> minecraft.gui.setScreen(new ProfitScreen(this)))
+                .width(CONTROL + 80).build());
+        ScrollableLayout scroll = new ScrollableLayout(minecraft, rows, layout.getContentHeight());
+        scroll.setMinWidth(340);  // the rows are narrower than the screen: don't let the scrollbar sit under the labels
+        layout.addToContents(scroll);
+        layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, b -> onClose()).width(150).build());
+        layout.visitWidgets(this::addRenderableWidget);
+        repositionElements();
     }
 
-    private EditBox box(int x, int w, String value, Consumer<String> changed) {
-        EditBox box = new EditBox(font, x, BOXES, w, 18, Component.empty());
+    @Override
+    protected void repositionElements() {
+        layout.arrangeElements();
+    }
+
+    /** A row: the label on the left, On/Off on the right. */
+    private void toggle(String label, String tip, boolean value, Consumer<Boolean> set) {
+        rows.addChild(CommonLayouts.labeledElement(font, onOff(label, tip, value, set), Component.literal(label)));
+    }
+
+    /** An On/Off button, for a row of its own or beside another control. */
+    private CycleButton<Boolean> onOff(String label, String tip, boolean value, Consumer<Boolean> set) {
+        CycleButton<Boolean> button = CycleButton.onOffBuilder(value).displayOnlyValue()
+                .create(0, 0, CONTROL, ROW, Component.literal(label), (b, v) -> set.accept(v));
+        if (tip != null) button.setTooltip(Tooltip.create(Component.literal(tip)));
+        return button;
+    }
+
+    /** A row: `label` on the left, a text box on the right. */
+    private EditBox box(String label, String tip, String value, Consumer<String> changed) {
+        EditBox box = new EditBox(font, 0, 0, BOX, 18, Component.literal(label));
         box.setMaxLength(7);
         box.setValue(value);
         box.setResponder(changed);
-        return addRenderableWidget(box);
-    }
-
-    private Component route(String file) {
-        String name = Routes.name(file);
-        return Component.literal((cfg.routesOff.contains(file) ? "§c" : "§a") + Character.toUpperCase(name.charAt(0)) + name.substring(1));
+        if (tip != null) box.setTooltip(Tooltip.create(Component.literal(tip)));
+        rows.addChild(CommonLayouts.labeledElement(font, box, Component.literal(label)));
+        return box;
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
-        int x = (width - W) / 2;
-        g.centeredText(font, title.getString(), width / 2, 8, 0xFFFFFFFF);
-        g.text(font, "ESP life (s)", x, BOXES - 11, GREY);
-        Corpse[] corpses = Corpse.values();
-        for (int i = 0; i < corpses.length; i++) {
-            int cx = x + COL * (i + 1);
-            String name = corpses[i].name();
-            g.text(font, name.charAt(0) + name.substring(1).toLowerCase(Locale.ROOT), cx, BOXES - 11, GREY);
-            g.fill(cx + COL - 20, BOXES, cx + COL - 2, BOXES + 18, 0xFF000000 | cfg.color(corpses[i]));
+        for (Map.Entry<Corpse, EditBox> e : swatches.entrySet()) {
+            EditBox box = e.getValue();
+            int top = box.getY(), x = box.getX() + box.getWidth() + 4;
+            if (top < layout.getHeaderHeight() || top + SWATCH > height - layout.getFooterHeight()) continue;  // scrolled out of the list
+            g.fill(x, top, x + SWATCH, top + SWATCH, 0xFF000000 | cfg.color(e.getKey()));
         }
-        g.text(font, "Routes: green loads when you enter its mineshaft, red doesn't", x, ROUTES - 11, GREY);
     }
 
     @Override

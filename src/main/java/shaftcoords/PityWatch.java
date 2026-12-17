@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * that counts towards it; if it doesn't, the pity is bugged. Once that's been said, it stays quiet till the count moves.
  */
 final class PityWatch {
-    static final long WAIT_MS = 3000;
+    static final long WAIT_MS = 5000;  // past the widget's own few-second refresh: at 3000 a slow refresh read as bugged
     private static final Pattern LINE = Pattern.compile("Glacite Mineshafts: ([\\d,]+)/");
     private Integer pity;      // the count last seen; null till the widget's been seen
     private long minedAt;      // when a pity block was mined, waiting for the count to move (0: not waiting)
@@ -28,6 +28,7 @@ final class PityWatch {
         pity = value;
     }
 
+    /** A pity block broken: start the wait, if the widget's been seen and nothing is waiting already. */
     void mined(long now) {
         if (pity != null && minedAt == 0 && !alarmed) minedAt = now;
     }

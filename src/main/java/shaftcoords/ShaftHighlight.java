@@ -8,6 +8,7 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
 
 /**
@@ -47,8 +48,13 @@ final class ShaftHighlight {
     private static void render() {
         if (portal == null || left == 0 || !Config.INSTANCE.shaftHighlight) return;
         Gizmos.cuboid(portal.getBoundingBox(), GizmoStyle.stroke(COLOR, 2f)).setAlwaysOnTop();
+        tracer(portal.position().add(0, 1.625, 0), COLOR);
+    }
+
+    /** A line from your crosshair to the point to, through walls (CorpseEsp draws one too). */
+    static void tracer(Vec3 to, int argb) {
         Camera cam = Minecraft.getInstance().gameRenderer.mainCamera();
         Vector3fc ahead = cam.forwardVector();  // a block ahead of the eye, so the line comes out of the crosshair
-        Gizmos.line(cam.position().add(ahead.x(), ahead.y(), ahead.z()), portal.position().add(0, 1.625, 0), COLOR, 2f).setAlwaysOnTop();
+        Gizmos.line(cam.position().add(ahead.x(), ahead.y(), ahead.z()), to, argb, 2f).setAlwaysOnTop();
     }
 }

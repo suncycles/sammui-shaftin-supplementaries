@@ -14,5 +14,5 @@ also checkout my super epic gemstone overlay ([modrinth](https://modrinth.com/re
 - title on shaft enter, once the shaft's loaded
 - built in routes from mining cult thread thing (skyhanni waypoint loader)
 - mining profit tracker (skysoft's)
-- bugged pity alarm
+- bugged pity alarm (somewhat prone to false positives: it goes by the tab widget, which only refreshes every few seconds)
 

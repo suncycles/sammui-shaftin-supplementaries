@@ -16,6 +16,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -102,18 +103,30 @@ final class CorpseEsp {
 
     private static void render() {
         Config cfg = Config.INSTANCE;
-        if (!cfg.corpseEsp || found.isEmpty()) return;
+        if (!(cfg.corpseEsp || cfg.corpseLine) || found.isEmpty()) return;
         long now = System.currentTimeMillis();
+        Vec3 eye = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        Found near = null;     // the one the line goes to: nearest your eye, of the kinds you want
+        double nearest = 0;
         for (Found f : found.values()) {
             long left = cfg.espLife * 1000L - (now - f.at());
             if (cfg.espLife > 0 && left <= 0 || f.clicked() || f.stand().isRemoved()) continue;
             int rgb = cfg.color(f.type());
             AABB box = f.stand().getBoundingBox();
+            if (cfg.corpseLine && !(cfg.lineOnlyRich && (f.type() == Corpse.TUNGSTEN || f.type() == Corpse.UMBER))) {
+                double d = box.getCenter().distanceToSqr(eye);
+                if (near == null || d < nearest) {
+                    near = f;
+                    nearest = d;
+                }
+            }
+            if (!cfg.corpseEsp) continue;
             Gizmos.cuboid(box, GizmoStyle.strokeAndFill(0xFF000000 | rgb, 2f, 0x55000000 | rgb)).setAlwaysOnTop();
             if (cfg.espLife > 0) {
                 Gizmos.billboardText((left + 999) / 1000 + "s", box.getCenter().add(0, box.getYsize() / 2 + 0.4, 0),
                         TextGizmo.Style.forColorAndCentered(0xFF000000 | rgb)).setAlwaysOnTop();
             }
         }
+        if (near != null) ShaftHighlight.tracer(near.stand().getBoundingBox().getCenter(), 0xFF000000 | cfg.color(near.type()));
     }
 }

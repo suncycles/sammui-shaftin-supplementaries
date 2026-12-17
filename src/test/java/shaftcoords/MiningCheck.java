@@ -9,18 +9,18 @@ public final class MiningCheck {
         fails += check(!w.due(10_000), "no alarm before the widget's been seen");
         w.pity(PityWatch.parse(" Glacite Mineshafts: 1,234/2,000"));
         w.mined(1000);
-        fails += check(!w.due(3500), "no alarm before 3 s");
+        fails += check(!w.due(3500), "no alarm before 5 s");
         w.pity(1240);
         fails += check(!w.due(9000), "the count moved: no alarm");
         w.mined(10_000);
         w.mined(12_000);  // a later block doesn't push the wait back
         w.pity(1240);     // the same count again isn't a move
-        fails += check(w.due(13_000), "the count didn't move in 3 s: alarm");
-        w.mined(14_000);
-        fails += check(!w.due(20_000), "alarmed once, quiet till the count moves");
+        fails += check(w.due(15_000), "the count didn't move in 5 s: alarm");
+        w.mined(16_000);
+        fails += check(!w.due(22_000), "alarmed once, quiet till the count moves");
         w.pity(0);        // a mineshaft spawned: back to 0 is a move too
-        w.mined(21_000);
-        fails += check(w.due(24_000), "after it moves, it can alarm again");
+        w.mined(23_000);
+        fails += check(w.due(29_000), "after it moves, it can alarm again");
         fails += check(PityWatch.parse("Pity:") == null && PityWatch.parse("Glacite Mineshafts: 561/2,000") == 561, "widget lines");
 
         fails += check(ProfitStats.coins(1_234_567).equals("1.23M") && ProfitStats.coins(45_670).equals("45.7k")

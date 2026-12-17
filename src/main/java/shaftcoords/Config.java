@@ -22,9 +22,12 @@ final class Config {
     static final Config INSTANCE = load();
 
     boolean autoStart = true;                                  // load a mineshaft's route when SkyHanni detects it
-    Set<String> routesOff = new TreeSet<>();                   // route files that don't (by hand they still do)
+    Set<String> typesOff = new TreeSet<>();                    // mineshaft types that don't (by hand they still do)
+    Map<String, String> routeFor = new TreeMap<>();            // a mineshaft type's route file, instead of Routes' table
     boolean corpseEsp = true;                                  // a box round each corpse, through walls
     boolean corpseTitle = true;                                // "PERI 1 2L 1U" on screen when corpses are found
+    boolean corpseLine = true;                                 // a line from your crosshair to the nearest corpse
+    boolean lineOnlyRich = false;                              // the line skips Tungsten and Umber corpses
     boolean muteCorpses = true;                                // the Organ Donor's corpse sound (a harp note), in mineshafts
     int espLife = 120;                                         // seconds a corpse's box shows once found; 0: till you leave
     Map<Corpse, String> colors = new EnumMap<>(Corpse.class);  // ESP colour per corpse, "FFAA00"; none: Corpse.color
@@ -59,7 +62,8 @@ final class Config {
             if (Files.exists(FILE)) {
                 Config c = GSON.fromJson(Files.readString(FILE), Config.class);
                 if (c != null) {  // a hand-edited null keeps its default
-                    if (c.routesOff == null) c.routesOff = new TreeSet<>();
+                    if (c.typesOff == null) c.typesOff = new TreeSet<>();
+                    if (c.routeFor == null) c.routeFor = new TreeMap<>();
                     if (c.colors == null) c.colors = new EnumMap<>(Corpse.class);
                     c.espLife = Math.max(0, c.espLife);
                     if (c.profit == null) c.profit = new Profit();
